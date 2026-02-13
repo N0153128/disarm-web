@@ -1,0 +1,198 @@
+# j-disarm-img | The Manifesto
+
+---
+
+## The Problem
+
+The internet runs on user uploads. Profile pictures. Audio messages. Video clips. Text files. Every single one of them is a potential weapon.
+
+A JPEG can carry executable shellcode in its metadata. An MP3 can embed scripts in ID3 tags. A "plain" text file can inject HTML, JavaScript, or shell commands downstream. An MKV can smuggle payloads inside codec headers that fire when parsed.
+
+Most applications just... accept these files. Maybe they check the extension. Maybe they validate the MIME type. Maybe they strip some metadata. Then they store it, serve it, and hope for the best.
+
+Hope is not a security strategy.
+
+---
+
+## The Thesis
+
+**The only way to neutralize a file is to destroy it and rebuild it from scratch.**
+
+Not scanning. Not parsing. Not stripping. **Re-encoding.**
+
+When you re-encode an image through OpenCV, the original byte stream is obliterated. What comes out is a new file, pixel-for-pixel identical to the human eye, structurally unrecognizable to the original. Every injected payload, every steganographic trick, every malformed header — gone.
+
+Same principle for audio through FFmpeg. Same for video. Same for text through encoding normalization and entity escaping.
+
+You don't defuse the bomb. You melt it down and cast a new one that only looks like a bomb but can't explode.
+
+---
+
+## The Principles
+
+### I. Trust Nothing
+
+Not the filename. Not the extension. Not the MIME type. Not the content-type header. Not the magic bytes. Not the user. Not the browser. Not the CDN. Nothing.
+
+Every file is hostile until proven otherwise. And "proven" means validated against a whitelist, checked against size limits, and re-encoded through a controlled pipeline.
+
+### II. Whitelist, Don't Blacklist
+
+Blacklists are a losing game. There's always a new exploit, a new encoding trick, a new polyglot file format that slips through.
+
+Whitelists are finite. If it's not on the list, it doesn't get in. Period. We support PNG, JPEG, WebP, GIF, MP3, OGG, FLAC, WAV, AIF, AU, MP4, MKV, WebM, MOV, plain text, JSON, and logs. Everything else gets rejected at the gate.
+
+### III. Performance Is Not Optional
+
+A sanitization layer that takes 500ms per file is a sanitization layer that gets disabled.
+
+Developers will bypass it. Product managers will deprioritize it. Users will complain about upload times. And eventually someone will add a `// TODO: re-enable sanitization` comment that never gets uncommented.
+
+Images process in 48ms. That's invisible to the user. That's the target for everything.
+
+### IV. Fail Closed
+
+When something unexpected happens — unknown format, corrupted headers, size over limit, encoding that doesn't validate — the answer is always **reject**.
+
+Not "try anyway." Not "log and proceed." Not "fall back to a less strict check." Reject. Return an error. Let the caller decide what to do.
+
+A false rejection is an inconvenience. A false acceptance is a breach.
+
+### V. Simplicity Is Security
+
+Every line of code is an attack surface. Every dependency is a supply chain risk. Every abstraction is a place for bugs to hide.
+
+We use OpenCV for images because nobody writes their own JPEG decoder. We use FFmpeg (via JAVE) for audio and video because codec engineering is a lifetime discipline. We use Java NIO for file operations because it's modern and type-safe.
+
+Everything else — validation, orchestration, routing, configuration — is our code, readable, auditable, explainable.
+
+### VI. Open Source Is Mandatory
+
+Closed-source security is a contradiction.
+
+If you can't read the code, you can't verify the claims. If you can't audit the pipeline, you can't trust the output. If you can't fork the project, you can't adapt it to your threat model.
+
+We ship source. We document decisions. We welcome scrutiny.
+
+---
+
+## What This Is
+
+A **pre-processing library** that sits between user uploads and your application.
+
+File comes in. Gets validated. Gets re-encoded. Clean file comes out. Original is destroyed.
+
+That's it. No virus scanning. No sandboxing. No machine learning threat detection. No cloud dependency. No subscription.
+
+A deterministic pipeline that turns untrusted bytes into trusted bytes.
+
+---
+
+## What This Is Not
+
+**Not an antivirus.** We don't detect malware. We don't maintain signature databases. We don't play the detection/evasion arms race.
+
+**Not a firewall.** We don't inspect network traffic. We don't rate-limit. We don't block IPs.
+
+**Not a sandbox.** We don't execute files in isolation. We don't monitor system calls.
+
+**Not a silver bullet.** Zero-days exist. Logic bugs exist. We reduce attack surface; we don't eliminate risk.
+
+---
+
+## The Stack
+
+| Layer | Tool | Why |
+|-------|------|-----|
+| Images | OpenCV 4.9.0 | Industry standard. Hardware-accelerated. Battle-tested across millions of deployments. |
+| Audio/Video | JAVE 3.5.0 (FFmpeg) | Nothing else handles the codec zoo. FFmpeg has decoded more formats than any human will ever encounter. |
+| Text | Java stdlib | Encoding detection, Unicode normalization, HTML entity escaping. No external dependency needed. |
+| CLI | PicoCLI 4.7.7 | Modern, fast, annotation-driven. Colors, autocomplete, subcommands. |
+| Config | Custom builder pattern | Immutable configuration, validated at construction time. No surprise mutations. |
+| Validation | Enum-based registries | Format whitelists, codec whitelists, bitrate limits, size limits. One source of truth per concern. |
+| Runtime | Java 21 | Modern language features. Pattern matching. Records. Sealed classes when we need them. |
+
+---
+
+## The Security Model
+
+```
+User Upload
+    |
+    v
+[Format Whitelist Check] -- reject if unknown format
+    |
+    v
+[Size Limit Check] -- reject if oversized
+    |
+    v
+[MIME Validation] -- reject if MIME doesn't match
+    |
+    v
+[Codec Validation] -- reject if codec not whitelisted (audio/video)
+    |
+    v
+[Bitrate/Sample Rate Check] -- reject if exceeds limits
+    |
+    v
+[Re-encode] -- destroy original, rebuild from decoded data
+    |
+    v
+Clean File
+```
+
+Every stage is a gate. Fail any gate, the file is rejected. Pass all gates, the file is re-encoded. The re-encoding is the actual sanitization — everything before it is defense in depth.
+
+---
+
+## The Name
+
+**disarm** — to remove the capacity to cause harm.
+
+Started with images (`-img`). Grew to cover audio, video, text. The name stayed because the mission didn't change: take something potentially dangerous and make it safe.
+
+---
+
+## The State of Things
+
+This project is pre-1.0. It works. It processes real files in real time with real performance numbers. It has bugs. It has technical debt. It has `assertTrue(true)` as its entire test suite.
+
+We ship anyway, because working code that protects users today is worth more than perfect code that ships never.
+
+The architecture has been refactored from a 1,574-line god object into proper separation of concerns. MIME handling moved from string hacking to enum-based mapping. Video support went from placeholder to functional. The builder pattern enforces immutable configuration.
+
+There's more to do. There's always more to do. But the foundation is solid, the direction is clear, and every commit makes it better.
+
+---
+
+## The Commitment
+
+1. **Every user upload is treated as hostile.** No exceptions. No shortcuts.
+2. **Re-encoding is the baseline.** Metadata stripping alone is insufficient.
+3. **Performance is measured, not estimated.** If we can't benchmark it, we can't claim it.
+4. **The code is the documentation.** If you have to read a comment to understand the code, the code needs rewriting.
+5. **Open source forever.** Security tools that hide their implementation are selling trust they haven't earned.
+
+---
+
+## Who We're Building For
+
+Developers who accept file uploads and want to sleep at night.
+
+Security teams who need an auditable, measurable layer they can point to in compliance docs.
+
+Solo builders who can't afford a security team but can't afford a breach either.
+
+Anyone who's looked at a user-uploaded file and thought: *what's actually in this thing?*
+
+---
+
+## Final Word
+
+Every file your application accepts is a handshake with the unknown. You don't know who created it. You don't know what tools touched it. You don't know what's hiding between the pixels, between the samples, between the frames.
+
+We don't ask what's hiding. We don't care. We destroy the file and build a new one. Whatever was hiding doesn't survive the trip.
+
+**Trust nothing. Re-encode everything. Ship fast.**
+
+*-- j-disarm-img*
