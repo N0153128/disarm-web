@@ -1,8 +1,15 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
-  --background: #030712;
-  --foreground: #f9fafb;
+  --background: #fafaf9;
+  --foreground: #1c1917;
+}
+
+.dark {
+  --background: #0a0a0a;
+  --foreground: #e5e5e5;
 }
 
 @theme inline {
@@ -15,4 +22,70 @@
 body {
   background: var(--background);
   color: var(--foreground);
+}
+
+/* Dot grid background */
+.dot-grid {
+  background-image: radial-gradient(circle at center, #d6d3d1 0%, #d6d3d1 0.5px, transparent 2px);
+  background-size: 24px 24px;
+}
+
+.dark .dot-grid {
+  background-image: radial-gradient(circle at center, #262626 0%, #262626 0.5px, transparent 2px);
+}
+
+/* Animated pulse for pipeline */
+@keyframes pulse-dot {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+.pulse-dot {
+  animation: pulse-dot 2s ease-in-out infinite;
+}
+
+/* Gradient border card effect */
+.gradient-border {
+  position: relative;
+}
+
+.gradient-border::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, #a8a29e, #78716c, #a8a29e);
+  border-radius: 12px 12px 0 0;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.dark .gradient-border::before {
+  background: linear-gradient(90deg, #525252, #a3a3a3, #525252);
+}
+
+.gradient-border:hover::before {
+  opacity: 1;
+}
+
+/* Shield float animation */
+@keyframes float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+
+.animate-float {
+  animation: float 4s ease-in-out infinite;
+}
+
+/* Glow ring for hero icon */
+@keyframes glow-ring {
+  0%, 100% { opacity: 0.4; transform: scale(1); }
+  50% { opacity: 0.15; transform: scale(1.15); }
+}
+
+.glow-ring {
+  animation: glow-ring 3s ease-in-out infinite;
 }
