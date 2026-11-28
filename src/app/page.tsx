@@ -89,6 +89,146 @@ function ThemeToggle() {
   );
 }
 
+const ACCEPTED_TYPES =
+  "image/png,image/jpeg,image/webp,image/gif,audio/*,video/mp4,video/x-matroska,video/webm,video/quicktime,.mkv,.aif,.aiff,.au,.txt,.json,.log";
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
+function fileKind(file: File) {
+  if (file.type.startsWith("image/")) return "Image";
+  if (file.type.startsWith("audio/")) return "Audio";
+  if (file.type.startsWith("video/")) return "Video";
+  return "Text";
+}
+
+function MediaDropzone() {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+
+  function addFiles(list: FileList | null) {
+    if (!list) return;
+    setFiles((prev) => [...prev, ...Array.from(list)]);
+  }
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => inputRef.current?.click()}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            inputRef.current?.click();
+          }
+        }}
+        onDragOver={(e) => {
+          e.preventDefault();
+          setDragging(true);
+        }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          addFiles(e.dataTransfer.files);
+        }}
+        className={`group relative flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-6 py-14 text-center transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-stone-400 dark:focus-visible:ring-neutral-500 ${
+          dragging
+            ? "border-stone-500 dark:border-neutral-400 bg-stone-100 dark:bg-neutral-800/60 scale-[1.01]"
+            : "border-stone-300 dark:border-neutral-700 bg-white/60 dark:bg-neutral-900/60 hover:border-stone-400 dark:hover:border-neutral-500 hover:bg-white dark:hover:bg-neutral-900"
+        }`}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          multiple
+          accept={ACCEPTED_TYPES}
+          className="hidden"
+          onChange={(e) => {
+            addFiles(e.target.files);
+            e.target.value = "";
+          }}
+        />
+        <div className={`mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-stone-100 to-stone-200 dark:from-neutral-800 dark:to-neutral-700 shadow-sm transition-transform ${dragging ? "-translate-y-1" : "group-hover:-translate-y-0.5"}`}>
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} className="h-7 w-7 text-stone-600 dark:text-neutral-300">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+          </svg>
+        </div>
+        <p className="text-base font-semibold text-stone-900 dark:text-neutral-100">
+          {dragging ? "Drop to disarm" : "Drag & drop files here"}
+        </p>
+        <p className="mt-1 text-sm text-stone-500 dark:text-neutral-400">
+          or <span className="font-medium text-stone-900 dark:text-neutral-100 underline underline-offset-4">browse</span> your device
+        </p>
+        <div className="mt-5 flex flex-wrap justify-center gap-1.5">
+          {["PNG", "JPEG", "WebP", "GIF", "MP3", "FLAC", "MP4", "MKV", "WebM", "TXT", "JSON"].map((fmt) => (
+            <span key={fmt} className="rounded bg-stone-100 dark:bg-neutral-800 px-2 py-0.5 text-[10px] font-mono text-stone-500 dark:text-neutral-400">
+              {fmt}
+            </span>
+          ))}
+        </div>
+      </div>
+
+      {files.length > 0 && (
+        <div className="mt-6 overflow-hidden rounded-xl border border-stone-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 text-left">
+          <div className="flex items-center justify-between border-b border-stone-200 dark:border-neutral-800 px-5 py-3">
+            <span className="text-sm font-medium text-stone-900 dark:text-neutral-100">
+              {files.length} file{files.length === 1 ? "" : "s"} queued
+            </span>
+            <button
+              onClick={() => setFiles([])}
+              className="text-xs text-stone-500 dark:text-neutral-400 transition-colors hover:text-stone-900 dark:hover:text-neutral-100"
+            >
+              Clear all
+            </button>
+          </div>
+          <ul className="divide-y divide-stone-100 dark:divide-neutral-800">
+            {files.map((file, i) => (
+              <li key={`${file.name}-${i}`} className="flex items-center gap-4 px-5 py-3">
+                <span className="w-14 shrink-0 rounded bg-stone-100 dark:bg-neutral-800 px-2 py-0.5 text-center text-[10px] font-mono text-stone-500 dark:text-neutral-400">
+                  {fileKind(file)}
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm text-stone-700 dark:text-neutral-300">
+                  {file.name}
+                </span>
+                <span className="shrink-0 text-xs font-mono text-stone-400 dark:text-neutral-500">
+                  {formatBytes(file.size)}
+                </span>
+                <button
+                  onClick={() => setFiles((prev) => prev.filter((_, j) => j !== i))}
+                  aria-label={`Remove ${file.name}`}
+                  className="shrink-0 rounded p-1 text-stone-400 dark:text-neutral-500 transition-colors hover:bg-stone-100 dark:hover:bg-neutral-800 hover:text-stone-900 dark:hover:text-neutral-100"
+                >
+                  <svg viewBox="0 0 20 20" fill="currentColor" className="h-4 w-4">
+                    <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
+                  </svg>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <div className="border-t border-stone-200 dark:border-neutral-800 px-5 py-4">
+            <button
+              type="button"
+              className="w-full rounded-lg bg-stone-900 dark:bg-neutral-100 px-6 py-3 text-sm font-semibold text-stone-50 dark:text-neutral-900 transition-all hover:bg-stone-800 dark:hover:bg-neutral-300"
+            >
+              Disarm Files
+            </button>
+          </div>
+        </div>
+      )}
+
+      <p className="mt-4 text-center text-xs text-stone-400 dark:text-neutral-500">
+        Files never leave your browser in this demo.
+      </p>
+    </div>
+  );
+}
+
 export default function Home() {
   return (
     <div className="min-h-screen flex flex-col">
@@ -102,6 +242,9 @@ export default function Home() {
           <div className="flex items-center gap-4 sm:gap-6">
             <a href="#how-it-works" className="hidden text-sm text-stone-500 dark:text-neutral-400 transition-colors hover:text-stone-900 dark:hover:text-neutral-100 sm:inline">
               How It Works
+            </a>
+            <a href="#try-it" className="hidden text-sm text-stone-500 dark:text-neutral-400 transition-colors hover:text-stone-900 dark:hover:text-neutral-100 sm:inline">
+              Try It
             </a>
             <a href="#principles" className="hidden text-sm text-stone-500 dark:text-neutral-400 transition-colors hover:text-stone-900 dark:hover:text-neutral-100 sm:inline">
               Principles
@@ -284,6 +427,27 @@ export default function Home() {
               </div>
             </div>
           </div>
+        </div>
+      </FadeSection>
+
+      {/* ── Try It ── */}
+      <FadeSection id="try-it" className="relative px-6 py-24 border-t border-stone-200 dark:border-neutral-800 transition-colors overflow-hidden">
+        <div aria-hidden="true" className="dot-grid pointer-events-none absolute inset-0 opacity-30" />
+        <div className="relative mx-auto max-w-5xl">
+          <div className="mb-6 flex justify-center">
+            <div className="inline-flex items-center gap-2 rounded-full border border-stone-200 dark:border-neutral-800 bg-white dark:bg-neutral-900 px-4 py-1.5 text-xs font-medium text-stone-500 dark:text-neutral-400 shadow-sm">
+              <span className="h-1.5 w-1.5 rounded-full bg-sky-500" />
+              Try It
+            </div>
+          </div>
+          <h2 className="mb-4 text-center text-2xl font-bold tracking-tight text-stone-900 dark:text-neutral-100 sm:text-3xl">
+            Drop a File. Watch It Rebuild.
+          </h2>
+          <p className="mx-auto mb-12 max-w-xl text-center text-stone-500 dark:text-neutral-400">
+            Images, audio, video or text — hand it over and get back a clean,
+            freshly encoded copy.
+          </p>
+          <MediaDropzone />
         </div>
       </FadeSection>
 
